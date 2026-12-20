@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#12151a" />
+    <title>Kart Lab · DAgger simulator</title>
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="viewer.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="wheel" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.3" />
+        <circle cx="12" cy="12" r="2.1" />
+        <path d="M3 10q9-3.3 18 0M4 13q6 0 6 8M20 13q-6 0-6 8" />
+      </symbol>
+      <symbol id="cam" viewBox="0 0 24 24">
+        <rect x="2" y="5" width="13" height="14" rx="2.5" />
+        <path d="m15 10 6-4v12l-6-4" />
+      </symbol>
+      <symbol id="random" viewBox="0 0 24 24">
+        <path
+          d="M3 6h2.8c5.6 0 6.5 12 12 12H21m-3-3 3 3-3 3M3 18h2.8c1.9 0 3.2-1.3 4.4-3M14 8c1-1.4 2.2-2 3.8-2H21m-3-3 3 3-3 3"
+        />
+      </symbol>
+      <symbol id="resetIcon" viewBox="0 0 24 24"><path d="M3.6 9A8.6 8.6 0 1 1 4 16M3.5 3.5v6h6" /></symbol>
+      <symbol id="playIcon" viewBox="0 0 24 24">
+        <path
+          d="M6.75 4.3Q6.75 2.8 8.25 3.7L21 11.3Q22 12 21 12.7L8.25 20.3Q6.75 21.2 6.75 19.7Z"
+          fill="currentColor"
+          stroke="none"
+        />
+      </symbol>
+      <symbol id="pauseIcon" viewBox="0 0 24 24">
+        <path d="M5 4h5v16H5zm9 0h5v16h-5z" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="stepIcon" viewBox="0 0 24 24">
+        <path d="M18 5v14" stroke-width="2.4" />
+        <path d="M5.5 5.5v13L14.5 12Z" fill="currentColor" stroke-width="1.5" />
+      </symbol>
+      <symbol id="fullscreen" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" /></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
+      <symbol id="helpIcon" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.25" />
+        <path d="M9.3 9a2.85 2.85 0 1 1 4.15 2.7q-1.45.7-1.45 2.1M12 17h.01" stroke-width="2.1" />
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M4 15v4q0 1 1 1h14q1 0 1-1v-4M12 3v12m-5-5 5 5 5-5" />
+      </symbol>
+      <symbol id="upload" viewBox="0 0 24 24">
+        <path d="M4 15v4q0 1 1 1h14q1 0 1-1v-4M12 15V3M7 8l5-5 5 5" />
+      </symbol>
+      <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5" /></symbol>
+      <symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V3m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0" /></symbol>
+    </svg>
+    <header>
+      <div class="brand"><img src="logo.svg" alt="" />KART<span>LAB</span></div>
+      <span class="subbrand">DAgger Simulator</span>
+      <nav aria-label="Simulation controls">
+        <label class="field driver" title="Driver">
+          <svg><use href="#wheel" /></svg>
+          <select aria-label="Driver" id="driver">
+            <option value="expert">Expert</option>
+            <option value="manual">Manual</option>
+            <option value="coast">Coast</option>
+          </select>
+          <svg class="arrow"><use href="#chevron" /></svg>
+        </label>
+        <div class="field seedBox">
+          <label for="seed">Seed</label>
+          <input
+            id="seed"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="64"
+            value="7"
+            aria-label="Course seed"
+            title="Type a seed and press Enter"
+          />
+          <button id="shuffle" title="Random seed" aria-label="Random seed">
+            <svg><use href="#random" /></svg>
+          </button>
+        </div>
+        <span class="divider"></span>
+        <label class="field camera" title="Camera (C)">
+          <svg><use href="#cam" /></svg>
+          <select id="camera" aria-label="Camera">
+            <option value="chase">Chase</option>
+            <option value="wide">Wide</option>
+            <option value="top">Top view</option>
+          </select>
+          <svg class="arrow"><use href="#chevron" /></svg>
+        </label>
+        <button id="help" aria-label="Help and shortcuts" title="Help and shortcuts (?)">
+          <svg><use href="#helpIcon" /></svg>
+        </button>
+      </nav>
+    </header>
+    <main id="stage" aria-label="Alpine Pass race course">
+      <div class="score">
+        <div class="status" id="status" role="status">Loading</div>
+        <div class="count">
+          <strong id="ticks">000</strong><span class="slash">/</span><span id="total">200</span>
+          <small>TICKS</small>
+        </div>
+      </div>
+      <canvas id="map" aria-label="Course progress map"></canvas>
+      <aside id="hud">
+        <button id="hideHud" aria-expanded="true" title="Toggle telemetry (T)">
+          <svg><use href="#pulse" /></svg>Telemetry<svg class="arrow"><use href="#chevron" /></svg>
+        </button>
+        <div class="measures">
+          <dl>
+            <div title="Distance from center. Positive is right.">
+              <dt>Offset</dt>
+              <dd id="offset">—</dd>
+            </div>
+            <div title="Sideways movement in world units per tick.">
+              <dt>Lateral speed</dt>
+              <dd id="speed">—</dd>
+            </div>
+            <div title="Road center shift six ticks ahead.">
+              <dt>Road ahead</dt>
+              <dd id="ahead">—</dd>
+            </div>
+          </dl>
+          <div class="steer" title="Steering applied to reach the displayed tick">
+            <div class="row"><strong>Steering</strong><output id="action">—</output></div>
+            <div class="gauge">
+              <div id="bar"></div>
+              <div id="expertMark"></div>
+              <div id="needle"></div>
+            </div>
+            <div class="limits"><span>−1</span><span>0</span><span>+1</span></div>
+            <div id="compare">
+              <div class="row"><span>Expert</span><output id="expert">—</output></div>
+              <div id="history">
+                <canvas
+                  id="trace"
+                  aria-label="Steering history. Lime is applied steering, white is the expert."
+                ></canvas>
+                <div class="limits">
+                  <span id="firstTick"></span><span>Steering history</span><span id="lastTick"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <div id="manual" hidden>
+        <button aria-label="Steer left" id="left">
+          <svg><use href="#chevron" /></svg>
+        </button>
+        <span>A / D to steer</span>
+        <button aria-label="Steer right" id="right">
+          <svg><use href="#chevron" /></svg>
+        </button>
+      </div>
+      <div id="message" hidden role="alert"></div>
+      <div id="result" hidden role="status">
+        <div id="resultTitle"></div>
+        <div id="stats"></div>
+      </div>
+    </main>
+    <footer>
+      <div class="transport">
+        <button id="restart" aria-label="Reset run" title="Reset run (R)">
+          <svg><use href="#resetIcon" /></svg>
+        </button>
+        <button id="previous" aria-label="Previous tick" title="Previous tick (←)">
+          <svg><use href="#stepIcon" /></svg>
+        </button>
+        <button id="play" aria-label="Play" title="Play (Space)" disabled>
+          <svg><use href="#playIcon" /></svg>
+        </button>
+        <button id="next" aria-label="Next tick" title="Next tick (→)">
+          <svg><use href="#stepIcon" /></svg>
+        </button>
+      </div>
+      <div class="timeline">
+        <input
+          aria-label="Review recorded ticks"
+          title="Review recorded ticks"
+          id="scrub"
+          type="range"
+          min="0"
+          max="200"
+          value="0"
+          step="1"
+        />
+      </div>
+      <output id="percent">0%</output>
+      <label class="field rate" title="Playback speed">
+        <select aria-label="Playback speed" id="rate">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+        <svg class="arrow"><use href="#chevron" /></svg>
+      </label>
+      <span class="divider"></span>
+      <div class="files">
+        <input type="file" id="file" hidden accept="application/json,.json" />
+        <button id="load" title="Open a saved run" aria-label="Open a saved run">
+          <svg><use href="#upload" /></svg>
+        </button>
+        <button id="save" title="Save run as JSON" aria-label="Save run as JSON" disabled>
+          <svg><use href="#download" /></svg>
+        </button>
+        <button id="full" title="Full screen (F)" aria-label="Full screen">
+          <svg><use href="#fullscreen" /></svg>
+        </button>
+      </div>
+    </footer>
+    <dialog id="guide">
+      <form method="dialog">
+        <div class="row">
+          <h1>Driving Kart Lab</h1>
+          <button aria-label="Close help">
+            <svg><use href="#close" /></svg>
+          </button>
+        </div>
+        <p>
+          Stay within <b>±2.4 units</b> of the road center for 200 ticks. Steering changes sideways speed.
+          Releasing the wheel preserves your drift.
+        </p>
+        <p>
+          <b>Expert</b> follows the road. <b>Manual</b> uses your controls. <b>Coast</b> holds steering at
+          zero. Launch with a Python policy to drive with <b>Model</b>.
+        </p>
+        <dl>
+          <div>
+            <dt>Play or pause</dt>
+            <dd><kbd>Space</kbd></dd>
+          </div>
+          <div>
+            <dt>Previous or next tick</dt>
+            <dd><kbd>←</kbd> <kbd>→</kbd></dd>
+          </div>
+          <div>
+            <dt>Steer in Manual</dt>
+            <dd><kbd>A</kbd> <kbd>D</kbd></dd>
+          </div>
+          <div>
+            <dt>Reset run</dt>
+            <dd><kbd>R</kbd></dd>
+          </div>
+          <div>
+            <dt>Camera · Telemetry · Full screen</dt>
+            <dd><kbd>C</kbd> <kbd>T</kbd> <kbd>F</kbd></dd>
+          </div>
+        </dl>
+        <p>
+          Drag the timeline to review recorded ticks. Steering shows the last action and the expert’s choice
+          for that same input. Select a point in the history to inspect it. Lime shows the applied steering
+          and white shows the expert.
+        </p>
+        <p>Save the recorded run with the download button. Use the upload button to open it later.</p>
+      </form>
+    </dialog>
+  </body>
+</html>

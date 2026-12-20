@@ -1,0 +1,2 @@
+pystk2-gymnasium==0.10.1
+PySuperTuxKart2==0.7.4
