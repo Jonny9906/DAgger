@@ -12,9 +12,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 if "." in __package__:
-    from ..lane_sim import LaneEnv, expert_action, LANE_HALF_WIDTH, LOOKAHEAD, TRACK_LENGTH
+    from ..lane_following.lane_sim import LaneEnv, expert_action, LANE_HALF_WIDTH, LOOKAHEAD, TRACK_LENGTH
 else:
-    from lane_sim import LaneEnv, expert_action, LANE_HALF_WIDTH, LOOKAHEAD, TRACK_LENGTH
+    from lane_following.lane_sim import LaneEnv, expert_action, LANE_HALF_WIDTH, LOOKAHEAD, TRACK_LENGTH
 
 
 STATIC = Path(__file__).with_name("static")

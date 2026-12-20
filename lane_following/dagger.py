@@ -1,4 +1,7 @@
-from lane_sim import LaneEnv, Observation, expert_action
+if __package__:
+    from .lane_sim import LaneEnv, Observation, expert_action
+else:
+    from lane_sim import LaneEnv, Observation, expert_action
 import numpy as np
 
 

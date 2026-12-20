@@ -2,7 +2,10 @@ import time
 
 import streamlit as st
 
-from lane_sim import LaneEnv, expert_action
+if __package__:
+    from .lane_sim import LaneEnv, expert_action
+else:
+    from lane_sim import LaneEnv, expert_action
 
 st.title("Expert lane driving")
 st.caption("Car @ · Road center . · Lane edges |")
