@@ -13,18 +13,15 @@ class LearnerPolicy:
         self.weights = np.zeros(4)
 
     def predict(self, obs: Observation):
-        x = np.array([obs.offset, obs.lateral_speed, obs.road_ahead, 1])
+        x = np.array(obs)
         return max(-1.0, min(1.0, self.weights @ x))
 
     def train(self, dataset: list):
         alpha = 0.01
-        X = np.array([d[0] for d in dataset])
+        X = np.array([obs for obs, _ in dataset])
         y = np.array([d[1] for d in dataset])
 
-        pred = X @ self.weights
-        grad = 2 / len(dataset) * X.T @ (pred - y)
-
-        self.weights = self.weights - alpha * grad
+        self.weights = np.linalg.inv(X.T @ X) @ X.T @ y
         
 
 def collect_data(env: LaneEnv, learner: LearnerPolicy, beta):
@@ -61,10 +58,42 @@ def evaluate(env: LaneEnv, learner: LearnerPolicy, episodes=100):
     return mean, float(completed) / episodes, float(off_road) / episodes
 
 
+def dagger(env, iterations):
+    data = []
+    learner = LearnerPolicy()
+    best_score = -1
+    beta = 0.5
+    copy = np.zeros(4)
+
+    for i in range(iterations):
+        data.extend(collect_data(env, learner, beta ** i))
+        learner.train(data)
+
+        mean_distance, completion_rate, off_road_rate = evaluate(env, learner)
+
+        if mean_distance > best_score:
+            best_score = mean_distance
+            copy = learner.weights.copy()
+    learner.weights = copy
+
+    return learner
+
+
+def behavioral_cloning(env: LaneEnv, episodes: int):
+    learner = LearnerPolicy()
+    data = []
+    for e in range(episodes):
+        data.extend(collect_data(env, learner, beta = 1))
+    learner.train(data)
+
+    return learner
+    
         
 
 
-
-env = LaneEnv()
-l = LearnerPolicy()
-print(evaluate(env, l))
+if __name__ == "__main__":
+    env = LaneEnv()
+    learner = dagger(env, iterations=1)
+    mean_distance, completion_rate, off_road_rate = evaluate(env, learner)
+    print(f"Mean distance: {mean_distance:.1f} / 200")
+    print(f"Completion: {completion_rate:.0%}, off-road: {off_road_rate:.0%}")
