@@ -15,12 +15,12 @@ LOOKAHEAD = 6               # Ticks to the previewed point on the road
 
 
 class Observation(NamedTuple):
-    """An immutable snapshot of three floats. Positive values point right."""
+    """An immutable snapshot of the car. Positive values point right."""
 
     offset: float           # Car position minus road center at the current tick
     lateral_speed: float    # Lateral displacement per tick in world coordinates
     road_ahead: float       # Road center six ticks ahead minus current road center
-    bias: float
+    bias: float             # Always 1
 
 
 def expert_action(obs: Observation) -> float:
@@ -39,6 +39,25 @@ def expert_action(obs: Observation) -> float:
 
 
 class LaneEnv:
+    expert_action = staticmethod(expert_action)
+    n_features = 4
+
+    def features(self, obs: Observation) -> tuple:
+        """Return the learner's input, which here is the observation itself."""
+        return tuple(obs)
+
+    @property
+    def distance(self):
+        return self.steps
+
+    @property
+    def finished(self):
+        return self.done and not self.off_road
+
+    @property
+    def departures(self):
+        return int(self.off_road)
+
     def __init__(self):
         """Initialize the environment in place and return None.
 

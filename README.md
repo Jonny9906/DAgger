@@ -1,66 +1,103 @@
-# SuperTuxKart simulator
+# DAgger on SuperTuxKart
 
-On this Mac, double-click **Start SuperTuxKart.command** to watch the built-in bot drive one lap of Lighthouse. The demo runs independently of the unfinished `dagger.py`.
+A kart learns to steer from camera images by imitating an expert. This project implements **DAgger** (Dataset Aggregation) from [Ross, Gordon and Bagnell (2011)](https://proceedings.mlr.press/v15/ross11a/ross11a.pdf) and compares it with behavioral cloning in the [SuperTuxKart](https://supertuxkart.net) racing game.
 
-From the Implementation directory, try another track or run without graphics.
+Behavioral cloning only sees the expert's perfect laps, so a small steering mistake puts the kart in a place it never trained on, and the mistakes compound. DAgger lets the learner drive, asks the expert what it should have done in each frame, and retrains on everything collected so far.
 
-```sh
-.venv/bin/python stk_sim.py --track snowtuxpeak --seed 7
-.venv/bin/python stk_sim.py --headless
+## Architecture from the paper
+
+**The policy.** Each game image becomes a small vector of color values, and a linear model turns it into a steering command.
+
+```mermaid
+flowchart LR
+    frame["Game image<br/>800 × 600"] --> small["Resize to 25 × 19<br/>LAB color"]
+    small --> x["Feature vector x<br/>1,425 values"]
+    x --> linear["Linear controller<br/>ŷ = wᵀx + b"]
+    linear --> steer["Steering<br/>-1 to 1"]
 ```
 
-To recreate the environment elsewhere, use Python 3.12 and install `requirements-stk.txt` in a virtual environment. The first race downloads the game assets.
+**The training loop.** The expert drives the first lap. After that the learner drives, and the expert only provides labels.
+
+```mermaid
+flowchart LR
+    drive["<b>Drive one lap</b><br/>Iteration 1: expert<br/>After that: learner"] --> label["<b>Label</b><br/>Expert gives the correct<br/>steering for every image"]
+    label --> data[("<b>Aggregate</b><br/>D ← D ∪ Dᵢ")]
+    data --> train["<b>Retrain on all of D</b><br/>Ridge regression<br/>λ = 0.001"]
+    train -->|"repeat for 20 iterations"| drive
+    train --> best["<b>Return</b><br/>Best policy on validation"]
+```
+
+The model minimizes `mean((wᵀx + b − y)²) + λ/2 · ‖w‖²`, which has an exact solution. If the kart leaves the track, it is put back at the center and the lap continues.
+
+### What this project does differently
+
+| | Paper | This project |
+| --- | --- | --- |
+| Expert | Human with a joystick | Steering rule that reads the simulator's state |
+| Track | Star Track | Lighthouse |
+| Steering updates | 5 per second | 10 per second |
+| Put back on the track | When the kart falls off | After 1 second off the road |
+| Score | Falls per lap | Laps finished and departures from the road per lap |
+
+## Run it on a Mac
+
+You need Python 3.12. From this folder:
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/pip install -r supertuxkart/requirements-stk.txt
+.venv/bin/python lane_following/dagger.py
+```
+
+The first run downloads the game assets (about 700 MB). For a quick check that takes about two minutes, use fewer rounds:
+
+```sh
+.venv/bin/python lane_following/dagger.py --rounds 4 --eval-episodes 4 --test-episodes 4
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--rounds` | 20 | DAgger rounds, and expert laps for behavioral cloning |
+| `--eval-episodes` | 10 | Solo laps used to score each round |
+| `--test-episodes` | 20 | Solo laps in the final test |
+| `--workers` | 4 | Simulators to test with in parallel |
+| `--rescue-after` | 10 | Ticks off-road before the kart is put back, or 0 to never do it |
+| `--render` | off | Show the race window, one lap at a time |
+| `--lane` | off | Use the small lane simulator, which finishes in under a second |
+
+Run the tests with `.venv/bin/python -m unittest supertuxkart.test_preprocessing`.
+
+## Files
+
+| File | Contents |
+| --- | --- |
+| `lane_following/dagger.py` | The learner, DAgger, behavioral cloning and evaluation |
+| `lane_following/lane_sim.py` | A small lane-following simulator in plain Python |
+| `supertuxkart/stk_sim.py` | The kart simulator wrapper, steering expert and reset |
+| `supertuxkart/preprocessing.py` | Camera image to feature vector |
+
+## Watch the built-in bot
+
+Double-click `supertuxkart/Start SuperTuxKart.command`, or pick a track from the terminal:
+
+```sh
+.venv/bin/python supertuxkart/stk_sim.py --track snowtuxpeak
+```
+
+This is the game's own AI, not the learner. Use `dagger.py --render` to watch the learner.
 
 ## Control the kart from Python
 
 ```python
 from contextlib import closing
-from stk_sim import KartEnv
+from supertuxkart.stk_sim import KartSteeringEnv
 
-with closing(KartEnv(render=True)) as env:
-    obs = env.reset(seed=7)
-    obs, done = env.step(0.0)  # One tick at full throttle, steering straight
+with closing(KartSteeringEnv(rescue_after=10)) as env:
+    obs, done = env.reset(seed=7), False
+    while not done:
+        image = env.get_image()                         # 600 x 800 x 3 camera frame
+        obs, done = env.step(env.expert_action(obs))    # Steering from -1 to 1
+    print(env.distance, env.finished, env.departures)
 ```
 
-Steering ranges from -1 to 1. The simulator returns the native observation dictionary, including `center_path_distance`, `velocity`, and `paths_end`. These fields differ from the lane simulator's observation. The bot only supplies actions while it controls the kart. It cannot label externally steered states through this wrapper.
-
-A race ends after one lap or 1,500 ticks by default. Check `env.finished` for lap completion and `env.distance` for progress in meters. A fixed track keeps its layout across seeds. Change tracks to test new layouts.
-
-# Lane-following simulator
-
-The car moves forward one unit per tick on a winding road. You control its lateral acceleration with a continuous steering action from `-1` (full left) to `1` (full right). At `0`, the car keeps its current lateral speed. An episode ends when the car crosses a road edge or completes 200 ticks.
-
-This is a small practice environment inspired by the paper's Super Tux Kart experiment. It uses three numerical observations and an automated steering expert. The original experiment used game images and a human driver. [Ross et al., section 5.1](https://proceedings.mlr.press/v15/ross11a/ross11a.pdf)
-
-## Drive with the expert
-
-Run this from the `Implementation` directory with Python 3.8 or newer. It uses only the standard library.
-
-```sh
-python3 lane_sim.py --seed 7 --render
-```
-
-Each printed row shows one tick. The `@` marks the car, `.` marks the road center, and `|` marks each edge. Omit `--render` for just the result. Reuse a seed to compare policies on the same course and starting position.
-
-## Query a label from your own rollout
-
-```python
-from lane_sim import LaneEnv, expert_action
-
-env = LaneEnv()
-obs = env.reset(seed=7)
-next_obs, done = env.step(0.0)        # Substitute your policy's action here.
-label = expert_action(obs)            # Steering target for the saved, pre-step input.
-if not done:
-    next_label = expert_action(next_obs)
-```
-
-An observation is an immutable tuple of three floats. You can pass `tuple(obs)` to your learner and keep `obs` to query the expert later, even after a reset.
-
-| Field | Meaning |
-| --- | --- |
-| `offset` | Car position relative to the current road center. Positive means right of center. The edges are at ±2.4. |
-| `lateral_speed` | Current sideways speed in world coordinates, in units per tick. Positive means moving right. |
-| `road_ahead` | Sideways shift of the road center from here to six ticks ahead. |
-
-`expert_action(obs)` returns a single float in `[-1, 1]`. It aims for the upcoming road center and accounts for the car's existing sideways speed. Only `env.step(action)` advances a running episode. At the end, `env.steps` gives distance traveled and `env.off_road` tells you whether the car crossed an edge.
+One step is 0.1 seconds at full throttle. A race ends after one lap or 1,500 steps.
