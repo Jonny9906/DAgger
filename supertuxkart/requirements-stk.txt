@@ -1,2 +1,3 @@
 pystk2-gymnasium==0.10.1
 PySuperTuxKart2==0.7.4
+opencv-python-headless==5.1.0.95
