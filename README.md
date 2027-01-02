@@ -2,6 +2,10 @@
 
 A kart learns to steer from camera images by imitating an expert. This project implements **DAgger** (Dataset Aggregation) from [Ross, Gordon and Bagnell (2011)](https://proceedings.mlr.press/v15/ross11a/ross11a.pdf) and compares it with behavioral cloning in the [SuperTuxKart](https://supertuxkart.net) racing game.
 
+![The trained learner steering the kart around a bend on the Lighthouse track](media/learner.gif)
+
+*The trained learner on the Lighthouse track. It steers using only the camera image, at full throttle.*
+
 Behavioral cloning only sees the expert's perfect laps, so a small steering mistake puts the kart in a place it never trained on, and the mistakes compound. DAgger lets the learner drive, asks the expert what it should have done in each frame, and retrains on everything collected so far.
 
 ## Architecture from the paper
@@ -46,13 +50,27 @@ You need Python 3.12. From this folder:
 ```sh
 python3.12 -m venv .venv
 .venv/bin/pip install -r supertuxkart/requirements-stk.txt
-.venv/bin/python lane_following/dagger.py
 ```
 
-The first run downloads the game assets (about 700 MB). For a quick check that takes about two minutes, use fewer rounds:
+The first run downloads the game assets (about 700 MB).
+
+**Watch the trained learner drive a lap**, no training needed:
+
+```sh
+.venv/bin/python lane_following/dagger.py --watch
+```
+
+**Train it yourself.** For a quick check that takes about two minutes, use fewer rounds:
 
 ```sh
 .venv/bin/python lane_following/dagger.py --rounds 4 --eval-episodes 4 --test-episodes 4
+```
+
+For the full 20 rounds, saving the result:
+
+```sh
+.venv/bin/python lane_following/dagger.py --save my_learner.npy
+.venv/bin/python lane_following/dagger.py --watch my_learner.npy
 ```
 
 | Option | Default | Meaning |
@@ -62,7 +80,9 @@ The first run downloads the game assets (about 700 MB). For a quick check that t
 | `--test-episodes` | 20 | Solo laps in the final test |
 | `--workers` | 4 | Simulators to test with in parallel |
 | `--rescue-after` | 10 | Ticks off-road before the kart is put back, or 0 to never do it |
-| `--render` | off | Show the race window, one lap at a time |
+| `--save FILE` | off | Save the trained DAgger weights |
+| `--watch [FILE]` | off | Skip training and watch saved weights drive one lap |
+| `--render` | off | Show the race window while training, one lap at a time |
 | `--lane` | off | Use the small lane simulator, which finishes in under a second |
 
 Run the tests with `.venv/bin/python -m unittest supertuxkart.test_preprocessing`.
@@ -75,6 +95,7 @@ Run the tests with `.venv/bin/python -m unittest supertuxkart.test_preprocessing
 | `lane_following/lane_sim.py` | A small lane-following simulator in plain Python |
 | `supertuxkart/stk_sim.py` | The kart simulator wrapper, steering expert and reset |
 | `supertuxkart/preprocessing.py` | Camera image to feature vector |
+| `weights/dagger.npy` | Weights of a learner trained for 20 rounds |
 
 ## Watch the built-in bot
 
@@ -84,7 +105,7 @@ Double-click `supertuxkart/Start SuperTuxKart.command`, or pick a track from the
 .venv/bin/python supertuxkart/stk_sim.py --track snowtuxpeak
 ```
 
-This is the game's own AI, not the learner. Use `dagger.py --render` to watch the learner.
+This is the game's own AI, not the learner. Use `dagger.py --watch` to watch the learner.
 
 ## Control the kart from Python
 

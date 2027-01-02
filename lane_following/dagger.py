@@ -4,10 +4,13 @@ Follows the Super Tux Kart experiment in Ross, Gordon and Bagnell (2011).
 """
 
 import sys
+import time
 from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
+
+SAVED_WEIGHTS = Path(__file__).resolve().parents[1] / "weights" / "dagger.npy"
 
 if not __package__:  # Also support running lane_following/dagger.py directly.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -134,6 +137,24 @@ def behavioral_cloning(env, episodes: int):
     return learner
 
 
+def watch(weights_file):
+    """Open the race window and let a trained learner drive one lap in real time."""
+    from contextlib import closing
+    from supertuxkart.stk_sim import KartSteeringEnv
+
+    learner = LearnerPolicy()
+    learner.weights = np.load(weights_file)
+    with closing(KartSteeringEnv(render=True, rescue_after=10)) as env:
+        obs = env.reset()
+        done = False
+        while not done:
+            start = time.monotonic()
+            obs, done = env.step(learner.predict(env.features(obs)))
+            time.sleep(max(0, 0.1 - (time.monotonic() - start)))
+        print(f"{env.distance:.0f} m, finished={env.finished}, "
+              f"left the road {env.departures} times")
+
+
 def main():
     import argparse
     from contextlib import closing, nullcontext
@@ -149,7 +170,13 @@ def main():
     parser.add_argument("--workers", type=int, default=4, help="Simulators to test with in parallel")
     parser.add_argument("--rescue-after", type=int, default=10,
                         help="Ticks off-road before the kart is put back (0 to never do it)")
+    parser.add_argument("--save", metavar="FILE", help="Save the trained DAgger weights to a .npy file")
+    parser.add_argument("--watch", metavar="FILE", nargs="?", const=SAVED_WEIGHTS,
+                        help="Skip training and watch saved weights drive one lap")
     args = parser.parse_args()
+    if args.watch:
+        watch(args.watch)
+        return
     if min(args.rounds, args.eval_episodes, args.test_episodes, args.workers) < 1:
         parser.error("--rounds, --eval-episodes, --test-episodes and --workers must be positive")
 
@@ -167,6 +194,8 @@ def main():
 
     with simulator as env, workers as pool:
         da = dagger(env, args.rounds, args.eval_episodes, pool)
+        if args.save:
+            np.save(args.save, da.weights)
         bc = behavioral_cloning(env, episodes=args.rounds)
 
         # Seeds from 1000 up are kept for the final test.
